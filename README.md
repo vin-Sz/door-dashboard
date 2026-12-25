@@ -54,6 +54,9 @@ banners. `serverOffset` picks the server (Europe `+01:00`, America `-05:00`, Asi
 Push to `main`. The Action deploys and writes `version.json`; the device reloads
 within about 5 minutes, and once a night as a safety net.
 
+The Action installs with `npm ci`: after changing `package.json`, run `npm install`
+and commit `package-lock.json` with it.
+
 ## Safari 12 rules
 JS ES2017 at most (no `?.`, `??`, object spread, `catch {}` without a variable,
 `Array.flat`, `Promise.allSettled`). CSS: no flex `gap`, `aspect-ratio`,

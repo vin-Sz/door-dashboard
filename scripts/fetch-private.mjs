@@ -29,6 +29,12 @@ function encrypt(obj) {
 }
 function save(name, obj) { writeFileSync(join(outDir, name + '.enc.json'), encrypt(obj)); }
 
+// Error messages can quote a feed, the config, a login reply or a secret URL. Print only
+// messages written in this file (Safe), otherwise just a status or error code.
+class Safe extends Error {}
+const why = (e) => e instanceof Safe ? e.message
+  : String((e && ((e.response && e.response.status) || e.code || (e.cause && e.cause.code) || e.name)) || 'Error');
+
 const pad = (n) => String(n).padStart(2, '0');
 const dayKey = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
@@ -56,7 +62,7 @@ async function untis() {
   }
   const today = new Date();
   const from = addDays(today, -1), to = addDays(today, 9);
-  await client.login();
+  try { await client.login(); } catch (e) { throw new Safe(`login failed (${why(e)})`); }
   let raw, homework = null, exams = null;
   const untisDay = (n) => { const s = String(n); return `${s.slice(0, 4)}-${s.slice(4, 6)}-${s.slice(6, 8)}`; };
   try {
@@ -69,14 +75,14 @@ async function untis() {
       homework = (hw.homeworks || []).filter((h) => !h.completed).map((h) => ({
         due: untisDay(h.dueDate), subject: subj[h.lessonId] || '', text: String(h.text || '').trim().slice(0, 120)
       }));
-    } catch (e) { console.log(`WebUntis homework: not available (${String(e.message).slice(0, 80)})`); }
+    } catch (e) { console.log(`WebUntis homework: not available (${why(e)})`); }
     try {
       const ex = await client.getExamsForRange(today, addDays(today, 45));
       exams = (ex || []).map((x) => ({
         date: untisDay(x.examDate), start: hhmm(x.startTime), subject: x.subject || '',
         name: String(x.name || x.examType || 'Exam').slice(0, 60)
       }));
-    } catch (e) { console.log(`WebUntis exams: not available (${String(e.message).slice(0, 80)})`); }
+    } catch (e) { console.log(`WebUntis exams: not available (${why(e)})`); }
   } finally {
     try { await client.logout(); } catch { /* ignore */ }
   }
@@ -101,6 +107,20 @@ async function untis() {
 }
 
 // ------------------------------------------------------------ Google Calendar (iCal)
+// Three tries: one feed failing for a moment would otherwise stop the whole calendar.
+async function download(url) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(url, { signal: AbortSignal.timeout(20000) });
+      if (!r.ok) throw new Safe('HTTP ' + r.status);
+      return await r.text();
+    } catch (e) {
+      if (i === 3) throw e.name === 'TimeoutError' ? new Safe('timed out') : e;
+      await new Promise((done) => setTimeout(done, i * 5000));
+    }
+  }
+}
+
 async function calendar() {
   // Entries separated by spaces/newlines. Prefix "homework:" marks a homework/exam calendar,
   // "school:" a school dates calendar (exams + other school dates, shown on their own tab).
@@ -117,10 +137,9 @@ async function calendar() {
   let okCount = 0;
   for (const [i, { kind, url }] of entries.entries()) {
     try {
-      const r = await fetch(url);
-      if (!r.ok) throw new Error('HTTP ' + r.status);
-      const ics = await r.text();
-      const ex = new IcalExpander({ ics, maxIterations: 2000 });
+      const ics = await download(url);
+      // counted from an event's first occurrence; 20000 days is about 55 years
+      const ex = new IcalExpander({ ics, maxIterations: 20000 });
       const res = ex.between(start, far);
       const push = (ev, s, e) => {
         const allDay = s.isDate;
@@ -156,10 +175,12 @@ async function calendar() {
       res.occurrences.forEach((o) => push(o.item, o.startDate, o.endDate));
       okCount++;
     } catch (e) {
-      console.log(`Calendar #${i + 1}: failed (${e.message})`);
+      console.log(`Calendar #${i + 1}: failed (${why(e)})`);
     }
   }
-  if (!okCount) throw new Error('no calendar could be loaded');
+  // A partial file would silently drop the failed calendar's exams. Publishing none makes the
+  // iPad keep its last copy and mark it stale.
+  if (okCount < entries.length) throw new Safe(`only ${okCount} of ${entries.length} calendars loaded`);
   const byDay = (k) => (a, b) => (a[k] < b[k] ? -1 : 1);
   events.sort((a, b) => (a.start < b.start ? -1 : 1));
   countdowns.sort(byDay('day')); homework.sort(byDay('due')); exams.sort(byDay('date')); school.sort(byDay('day'));
@@ -173,8 +194,14 @@ async function calendar() {
 // ------------------------------------------------------------ dashboard settings + timetable
 async function config() {
   if (!env.PRIVATE_CONFIG) { console.log('Config: not configured'); return; }
-  const cfg = JSON.parse(env.PRIVATE_CONFIG);
-  if (!cfg.config || !cfg.timetable) throw new Error('PRIVATE_CONFIG needs "config" and "timetable"');
+  let cfg;
+  try { cfg = JSON.parse(env.PRIVATE_CONFIG); } catch { throw new Safe('PRIVATE_CONFIG is not valid JSON'); }
+  if (!cfg.config || !cfg.timetable) throw new Safe('PRIVATE_CONFIG needs "config" and "timetable"');
+  // app.js reads Monday to Friday; an unknown block there would freeze the whole screen.
+  const { week = {}, blocks = {} } = cfg.timetable;
+  if ([1, 2, 3, 4, 5].flatMap((d) => week[d] || []).some((l) => !blocks[l.block])) {
+    throw new Safe('PRIVATE_CONFIG: a "week" entry names a block that is not in "blocks"');
+  }
   save('config', cfg);
   console.log('Config: ok');
 }
@@ -183,8 +210,7 @@ let failed = 0;
 for (const [name, fn] of [['Config', config], ['WebUntis', untis], ['Calendar', calendar]]) {
   try { await fn(); } catch (e) {
     failed++;
-    // Message only - never the payload.
-    console.log(`${name}: FAILED - ${String((e && e.message) || e).slice(0, 200)}`);
+    console.log(`${name}: FAILED - ${why(e)}`);
   }
 }
 // Don't fail the deploy: the page keeps showing the last good data.

@@ -82,8 +82,8 @@
     S[k] = { data: cached ? cached.data : null, ts: cached ? cached.ts : 0, err: null };
   });
 
-  function ok(name, data) {
-    S[name].data = data; S[name].ts = Date.now(); S[name].err = null;
+  function ok(name, data, ts) {
+    S[name].data = data; S[name].ts = ts || Date.now(); S[name].err = null;
     store.set(name, { data: data, ts: S[name].ts });
     renderAll(true);
   }
@@ -319,11 +319,12 @@
     }, function (e) { fail('route', e); });
   }
 
+  function routeFresh() { return Date.now() - S.route.ts < 30 * MIN; }
+
   // Next connection you can still catch (walking time included).
   function nextRoute(now) {
     var deps = S.route.data || [], t = now.getTime();
-    var fresh = (Date.now() - S.route.ts) < 30 * MIN;
-    if (!fresh) return null;
+    if (!routeFresh()) return null;
     for (var i = 0; i < deps.length; i++) {
       var d = deps[i], r = routes()[d.route];
       if (!r || d.cancelled) continue;
@@ -352,7 +353,8 @@
     if (!routeActive(now)) return '';
     var n = nextRoute(now);
     if (!n) {
-      return S.route.ts ? '<div class="route late"><div class="rLbl">TO SCHOOL</div><div class="rMain">No usual connection left</div>' +
+      var why = routeFresh() ? 'No usual connection left' : 'No live data';
+      return S.route.ts ? '<div class="route late"><div class="rLbl">TO SCHOOL</div><div class="rMain">' + why + '</div>' +
         '<div class="rSub">Check the DB Navigator app</div></div>' : '';
     }
     var d = n.d, r = n.r, leaveAt = d.when - (r.walkMinutes || 0) * MIN;
@@ -467,7 +469,8 @@
         privateMissing[name] = false;
         return decrypt(obj, key);
       }).then(function (data) {
-        if (data) (onData || function (d) { ok(name, d); })(data);
+        // d.updated: when the Action fetched it, so an old file doesn't look fresh
+        if (data) (onData || function (d) { ok(name, d, d.updated); })(data);
       }, function (e) {
         if (e && e.status === 404) privateMissing[name] = true;
         else if (S[name]) fail(name, e);
@@ -1146,7 +1149,8 @@
   // ------------------------------------------------------------ updates + reloads
   var version = window.BOOT_VERSION;
   function reloadTo(v) {
-    var url = location.pathname + '?v=' + encodeURIComponent(v) + location.hash;
+    // &t= makes the address new every time: if only the #... part matches, the browser doesn't reload.
+    var url = location.pathname + '?v=' + encodeURIComponent(v) + '&t=' + Date.now() + location.hash;
     location.replace(url);
   }
   function checkVersion() {

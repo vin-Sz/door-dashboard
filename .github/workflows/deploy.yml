@@ -63,6 +63,11 @@ jobs:
         with:
           node-version: 20
 
+      # Installs exactly what package-lock.json pins, in a step that sees no secrets.
+      - name: Install fetch dependencies
+        if: steps.go.outputs.run == 'true' && env.HAS_KEY == 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund --loglevel=error
+
       - name: Fetch WebUntis + calendar (encrypted)
         if: steps.go.outputs.run == 'true' && env.HAS_KEY == 'true'
         env:
@@ -75,9 +80,7 @@ jobs:
           UNTIS_PASSWORD: ${{ secrets.UNTIS_PASSWORD }}
           GCAL_ICS_URLS: ${{ secrets.GCAL_ICS_URLS }} school:${{ secrets.SCHOOL_ICS_URL }}
           PRIVATE_CONFIG: ${{ secrets.PRIVATE_CONFIG }}
-        run: |
-          npm install --no-audit --no-fund --loglevel=error
-          node scripts/fetch-private.mjs _site/data
+        run: node scripts/fetch-private.mjs _site/data
 
       - uses: actions/upload-pages-artifact@v3
         if: steps.go.outputs.run == 'true'
