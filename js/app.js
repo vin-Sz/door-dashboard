@@ -35,7 +35,12 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
     });
   }
-  function setHTML(el, html) { if (el && el.__h !== html) { el.innerHTML = html; el.__h = html; } }
+  // Returns true when the element changed.
+  function setHTML(el, html) {
+    if (!el || el.__h === html) return false;
+    el.innerHTML = icons(html); el.__h = html;
+    return true;
+  }
   function daysBetween(aKey, bKey) { return Math.round((keyToDate(bKey) - keyToDate(aKey)) / 86400000); }
   function fmtDur(min) {
     if (min < 60) return min + ' min';
@@ -72,6 +77,69 @@
     }, function (e) {
       clearTimeout(timer); throw e;
     });
+  }
+
+  // ------------------------------------------------------------ icons
+  // The data and texts use emoji; the page draws them as one-colour shapes in the text colour.
+  // Emoji without a shape here (for example in calendar titles) stay as they are.
+  var CLOUD = '<path d="M13 32a9 9 0 0 1 0-18 12 12 0 0 1 22-1 9.5 9.5 0 0 1 1 19z"/>';
+  var SUN = '<circle cx="24" cy="24" r="9"/><path class="l" d="M24 4v6M24 38v6M4 24h6M38 24h6M10 10l4 4M34 34l4 4M38 10l-4 4M14 34l-4 4"/>';
+  var SMALL_SUN = '<circle cx="34" cy="14" r="7"/><path class="l" d="M34 1v3M47 14h-3M43 5l-2 2M25 5l2 2"/>' +
+    '<path d="M12 42a8 8 0 0 1 0-16 11 11 0 0 1 20-1 8.5 8.5 0 0 1 1 17z"/>';
+  var UMBRELLA = '<path d="M4 26a20 20 0 0 1 40 0z"/><path class="l" d="M24 25v13a4 4 0 0 0 8 0M24 6V3"/>';
+  var FLAKE = '<path class="l" d="M24 4v40M7 14l34 20M41 14L7 34M18 7l6 5 6-5M18 41l6-5 6 5"/>';
+  var SHAPES = {
+    '☀': SUN, '🌤': SMALL_SUN, '⛅': SMALL_SUN, '☁': CLOUD,
+    '🌙': '<path d="M31 6a19 19 0 1 0 11 27A17 17 0 0 1 31 6z"/>',
+    '🌫': '<path class="l" d="M6 14h30M12 22h30M6 30h32M14 38h26"/>',
+    '🌦': CLOUD + '<path class="l" d="M19 37l-3 7M32 37l-3 7"/>',
+    '🌧': CLOUD + '<path class="l" d="M14 37l-3 7M24 37l-3 7M34 37l-3 7"/>',
+    '🌨': CLOUD + '<circle cx="13" cy="40" r="2.5"/><circle cx="24" cy="43" r="2.5"/><circle cx="35" cy="40" r="2.5"/>',
+    '❄': FLAKE,
+    '⛈': CLOUD + '<path d="M26 29l-10 10h7l-3 8 11-11h-7l5-7z" class="k"/>',
+    '🌡': '<path d="M19 28V9a5 5 0 0 1 10 0v19a10 10 0 1 1-10 0z"/>',
+    '☂': UMBRELLA, '🌂': UMBRELLA,
+    '⚠': '<path fill-rule="evenodd" d="M24 5l21 37H3zM22 18v12h4V18zM22 33v4h4v-4z"/>',
+    '🧤': '<path d="M14 33V16a9 9 0 0 1 18 0v7l3-4a4 4 0 0 1 7 4l-8 10z"/><path d="M14 36h20v8H14z"/>',
+    '🧥': '<path fill-rule="evenodd" d="M17 5h14l12 7 2 27h-8l-1-17v22H12V22l-1 17H3l2-27zM23 14v30h2V14z"/>',
+    '💧': '<path d="M24 4c7 11 13 17 13 25a13 13 0 0 1-26 0C11 21 17 15 24 4z"/>',
+    '💨': '<path class="l" d="M4 18h24a6 6 0 1 0-6-6M4 26h34a5 5 0 1 1-5 6M4 34h18a5 5 0 1 1-5 5"/>',
+    '👍': '<path class="l" d="M8 26l11 11 21-25"/>',
+    '🧴': SUN,
+    '👟': '<path d="M5 14c4 4 9 4 13 0l12 11c4 3 13 2 13 9H5z"/><path d="M5 37h38v4H5z"/>',
+    '⏱': '<path fill-rule="evenodd" d="M19 2h10v5h-3v3a17 17 0 1 1-4 0V7h-3zM22 17v12h10v-4h-6v-8z"/>',
+    '📄': '<path fill-rule="evenodd" d="M9 4h20l10 10v30H9zM15 20v3h18v-3zM15 27v3h18v-3zM15 34v3h11v-3z"/>',
+    '📝': '<path d="M7 41l3-11L32 8l8 8-22 22zM34 6l3-3 8 8-3 3z"/>',
+    '🎂': '<path d="M22 4h4v11h-4zM9 17h30v10H9zM5 30h38v13H5z"/>',
+    '🌴': '<path d="M23 17c-4-7-12-7-17-1 6-1 10 0 14 4-6 0-10 4-10 11 4-5 8-7 12-8l-3 21h7l1-21c4 1 7 3 10 8 1-7-3-11-8-12 4-3 8-4 13-2-4-7-12-7-15-1 0-4 2-7 6-9-6-1-10 3-10 10z"/>',
+    '🌿': '<path d="M42 5C20 5 8 14 8 28c0 3 1 6 2 8C15 25 22 19 32 15 22 22 14 30 9 43h5c1-2 2-4 3-6 16 2 25-10 25-32z"/>',
+    '⏳': '<path d="M10 4h28v5h-3c0 8-4 12-8 15 4 3 8 7 8 15h3v5H10v-5h3c0-8 4-12 8-15-4-3-8-7-8-15h-3z"/>',
+    '🚌': '<path fill-rule="evenodd" d="M8 7h32a3 3 0 0 1 3 3v27H5V10a3 3 0 0 1 3-3zM10 13v11h28V13zM10 29v4h5v-4zM33 29v4h5v-4z"/><path d="M9 38h7v5H9zM32 38h7v5h-7z"/>',
+    '🔒': '<path fill-rule="evenodd" d="M13 21v-6a11 11 0 0 1 22 0v6h4v23H9V21zM18 21h12v-6a6 6 0 0 0-12 0z"/>',
+    '🎉': '<path d="M24 3l6 14 15 1-11 10 3 15-13-8-13 8 3-15L3 18l15-1z"/>'
+  };
+  var SHAPE_RE = new RegExp('(' + Object.keys(SHAPES).join('|') + ')\\uFE0F?', 'g');
+  function icons(html) {
+    return html.replace(SHAPE_RE, function (all, e) {
+      return '<svg class="ic" viewBox="0 0 48 48">' + SHAPES[e] + '</svg>';
+    });
+  }
+
+  // Busy days: drop rows from the end until the card's content ends above its bottom edge.
+  function fitCard(el, rowSelector, reserve) {
+    var limit = el.getBoundingClientRect().bottom - reserve;
+    for (var guard = 0; guard < 30; guard++) {
+      var last = el.lastElementChild;
+      while (last && /(^| )(dots|stamp)( |$)/.test(last.className)) last = last.previousElementSibling;
+      if (!last || last.getBoundingClientRect().bottom <= limit) return;
+      var rows = el.querySelectorAll(rowSelector);
+      if (!rows.length) return;
+      var row = rows[rows.length - 1], head = row.previousElementSibling, box = row.parentNode;
+      var alone = head && /(^| )(evDay|dueH)( |$)/.test(head.className); // a heading without rows goes too
+      box.removeChild(row);
+      if (alone) box.removeChild(head);
+      if (box !== el && !box.children.length) box.parentNode.removeChild(box);
+    }
   }
 
   // ------------------------------------------------------------ state
@@ -199,7 +267,7 @@
         '<span class="p">' + (p >= 10 ? p + '%' : '') + '</span></div>');
     }
     html += '<div class="wHours">' + cells.join('') + '</div>';
-    html += stamp('weather', C.refresh.weather * 3);
+    if ((Date.now() - S.weather.ts) / MIN > C.refresh.weather * 3) html += stamp('weather', C.refresh.weather * 3); // no room for the normal "updated" note
     setHTML(el, html);
   }
 
@@ -354,14 +422,14 @@
     var n = nextRoute(now);
     if (!n) {
       var why = routeFresh() ? 'No usual connection left' : 'No live data';
-      return S.route.ts ? '<div class="route late"><div class="rLbl">TO SCHOOL</div><div class="rMain">' + why + '</div>' +
+      return S.route.ts ? '<div class="route late"><div class="rLbl">To school</div><div class="rMain">' + why + '</div>' +
         '<div class="rSub">Check the DB Navigator app</div></div>' : '';
     }
     var d = n.d, r = n.r, leaveAt = d.when - (r.walkMinutes || 0) * MIN;
     var leaveIn = Math.round((leaveAt - now.getTime()) / MIN);
     var delay = d.delay === null ? '' : d.delay > 0 ? ' <span class="late-red">+' + d.delay + '</span>' : ' <span class="ontime">on time</span>';
     var leave = leaveIn <= 0 ? '<b class="ontime">Leave now</b>' : leaveIn <= 20 ? 'Leave in <b>' + leaveIn + ' min</b>' : 'Leave at <b>' + hm(new Date(leaveAt)) + '</b>';
-    return '<div class="route' + (leaveIn <= 5 ? ' soon' : '') + '"><div class="rLbl">TO SCHOOL</div>' +
+    return '<div class="route' + (leaveIn <= 5 ? ' soon' : '') + '"><div class="rLbl">To school</div>' +
       '<div class="rMain"><span class="dLine">' + esc(d.line) + '</span>' + hm(new Date(d.plan)) + ' ' + esc(r.stop) + delay + '</div>' +
       '<div class="rSub">' + leave + (r.to ? ' · → ' + esc(r.to) : '') + '</div></div>';
   }
@@ -681,8 +749,8 @@
       }
     });
     if (!lines.length && !ex.length) return '';
-    return '<div class="due">' + (lines.length ? '<div class="dueH">DUE</div>' + lines.join('') : '') +
-      (ex.length ? '<div class="dueH ex">EXAMS</div>' + ex.join('') : '') + '</div>';
+    return '<div class="due">' + (lines.length ? '<div class="dueH">Due</div>' + lines.join('') : '') +
+      (ex.length ? '<div class="dueH ex">Exams</div>' + ex.join('') : '') + '</div>';
   }
 
   function weekendExtras(now, next) {
@@ -740,7 +808,7 @@
       else if (holidayOn(dayKey(addDays(now, 1)))) html += calm('🌴', 'Tomorrow: ' + holidayOn(dayKey(addDays(now, 1))).name, nextTxt) + extras;
       else html += calm('🌙', 'School is over', nextTxt) + extras;
     }
-    setHTML(el, html);
+    if (setHTML(el, html)) fitCard(el, '.dueL', 26);
   }
 
   // ------------------------------------------------------------ upcoming (calendar | countdowns + birthdays + holidays)
@@ -921,7 +989,7 @@
       html += cal ? stamp('calendar', 120) : stamp('holidays', 60 * 48);
     }
     el.__pages = pages.length;
-    setHTML(el, html);
+    if (setHTML(el, html)) fitCard(el, '.ev, .exR, .dueL', 26);
   }
 
   // Switch "Coming up" pages every 15 s.
@@ -1013,6 +1081,7 @@
       var q = QUOTES[day % QUOTES.length];
       b.push('<div class="quote' + (b.length ? ' small' : '') + '">“' + esc(q[0]) + '”<span>– ' + esc(q[1]) + '</span></div>');
     }
+    $('banners').className = b.length > 2 ? 'tight' : '';
     setHTML($('banners'), b.join(''));
   }
 
@@ -1071,21 +1140,7 @@
       renderSchool(now, view);
       renderUpcoming(now);
       renderHealth(now);
-      renderSky(now);
     } catch (e) { showErr(e); }
-  }
-
-  // Background sky: dawn/dusk around sunrise/sunset, grey when overcast or wet, otherwise day or night.
-  function renderSky(now) {
-    var j = S.weather.data, t = now.getTime() / 1000;
-    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
-    var rise = j && j.daily ? j.daily.sunrise[0] : today + 7 * 3600;
-    var set = j && j.daily ? j.daily.sunset[0] : today + 17 * 3600;
-    var sky = t < rise - 1800 || t > set + 1800 ? 'night'
-      : t < rise + 3600 ? 'dawn'
-      : t > set - 3600 ? 'dusk'
-      : j && j.current && j.current.weather_code >= 3 ? 'grey' : 'day';
-    document.documentElement.className = 'sky-' + sky;
   }
 
   // Night screen stars: one dot whose box-shadow list draws a few hundred, brighter near the top.
@@ -1266,6 +1321,13 @@
     makeStars();
     renderAll(true);
     keepAwake();
+    // Row heights change when the web font arrives, so fit the cards again.
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(function () {
+        $('school').__h = $('upcoming').__h = null;
+        renderAll(true);
+      });
+    }
     tick();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start, false);
