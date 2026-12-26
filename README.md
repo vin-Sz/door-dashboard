@@ -57,6 +57,12 @@ within about 5 minutes, and once a night as a safety net.
 The Action installs with `npm ci`: after changing `package.json`, run `npm install`
 and commit `package-lock.json` with it.
 
+## Theme
+"Game menu": sand paper, dark ink, square panels, the Jost font (`css/fonts`, SIL Open
+Font License). Texts in `js/app.js` and in the settings use emoji; `SHAPES` in
+`js/app.js` turns the known ones into one-colour icons. Emoji without a shape there are
+shown as they are. Cards drop rows from the end when a day has more than fits.
+
 ## Safari 12 rules
 JS ES2017 at most (no `?.`, `??`, object spread, `catch {}` without a variable,
 `Array.flat`, `Promise.allSettled`). CSS: no flex `gap`, `aspect-ratio`,
