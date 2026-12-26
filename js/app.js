@@ -1009,7 +1009,7 @@
     var a = toMin(nt.start), b = toMin(nt.end), m = nowMin(now);
     return a > b ? (m >= a || m < b) : (m >= a && m < b);
   }
-  var wakeUntil = 0;
+  var wakeUntil = 0, wokenAt = 0;
 
   // Short quotes from philosophy, science and psychology, one per day (mixed so neighbours differ).
   var QUOTES = [
@@ -1139,7 +1139,79 @@
       renderSchool(now, view);
       renderUpcoming(now);
       renderHealth(now);
+      renderScene(now);
     } catch (e) { showErr(e); }
+  }
+
+  // ------------------------------------------------------------ background scene (drawn by js/scene.js)
+  // Preview any mix with #scene=dusk,snow,winter,train in the URL (any order).
+  function sceneState(now) {
+    var j = S.weather.data, t = now.getTime() / 1000;
+    var today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime() / 1000;
+    var rise = j && j.daily ? j.daily.sunrise[0] : today + 7 * 3600;
+    var set = j && j.daily ? j.daily.sunset[0] : today + 17 * 3600;
+    var st = {
+      time: t < rise - 1800 || t > set + 1800 ? 'night' : t < rise + 3600 ? 'dawn' : t > set - 3600 ? 'dusk' : 'day',
+      weather: j && j.current ? Scene.weather(j.current.weather_code) : 'clear',
+      season: Scene.season(now.getMonth()),
+      train: trainDue(now)
+    };
+    st.cold = st.season === 'winter' && !!(j && j.current) && j.current.temperature_2m <= 0;
+    var m = /[#&]scene=([^&]+)/.exec(location.hash);
+    if (m) {
+      st.train = st.cold = false;
+      m[1].split(',').forEach(function (w) {
+        if (/^(dawn|day|dusk|night)$/.test(w)) st.time = w;
+        else if (/^(clear|partly|cloudy|fog|rain|snow|storm)$/.test(w)) st.weather = w;
+        else if (/^(spring|summer|autumn|winter)$/.test(w)) st.season = w;
+        else if (w === 'train' || w === 'cold') st[w] = true;
+      });
+    }
+    return st;
+  }
+
+  // The train runs along the lake while it is 0 to 5 minutes until you have to leave.
+  function trainDue(now) {
+    var t = now.getTime(), leaveAt = null;
+    if (routeActive(now)) {
+      var n = nextRoute(now);
+      if (n) leaveAt = n.d.when - (n.r.walkMinutes || 0) * MIN;
+    } else if (S.transit.data && t - S.transit.ts < 10 * MIN) {
+      S.transit.data.deps.some(function (d) {
+        var at = d.when - C.transit.walkMinutes * MIN;
+        if (d.cancelled || at < t - 30000) return false;
+        leaveAt = at;
+        return true;
+      });
+    }
+    return leaveAt !== null && leaveAt - t <= 5 * MIN + 30000;
+  }
+
+  var sceneKey = '';
+  function renderScene(now) {
+    var st = sceneState(now), key = [st.time, st.weather, st.season, st.cold].join();
+    if (key !== sceneKey) { // redrawn only when the conditions change, a few times a day
+      sceneKey = key;
+      var d = Scene.draw(st);
+      $('sBack').innerHTML = d.back;
+      $('sMid').innerHTML = d.mid;
+      $('sTrain').innerHTML = d.train;
+      $('sFall').style.backgroundImage = d.fall ? 'url("data:image/svg+xml,' + encodeURIComponent(d.fall) + '")' : 'none';
+      $('sTwigs').innerHTML = d.twigs.map(function (w) {
+        return '<div style="left:' + w.x + 'px;top:' + w.y + 'px;width:' + w.w + 'px;height:' + w.h + 'px">' + w.svg + '</div>';
+      }).join('');
+    }
+    $('day').className = 't-' + st.time + ' w-' + st.weather + (st.train ? ' train' : '') + (store.get('still') ? ' still' : '');
+  }
+
+  // Tapping the clock stops or starts all movement in the scene. Remembered on this device.
+  function toggleMotion() {
+    if (!C || Date.now() - wokenAt < 1500) return; // this tap only woke the screen
+    var still = !store.get('still');
+    store.set('still', still);
+    renderScene(new Date());
+    $('date').textContent = still ? 'Movement off' : 'Movement on';
+    setTimeout(function () { $('date').__h = null; renderAll(true); }, 2000);
   }
 
   // Night screen stars: one dot whose box-shadow list draws a few hundred, brighter near the top.
@@ -1255,7 +1327,8 @@
 
   function onTouch() {
     if (C && document.body.className === 'night') {
-      wakeUntil = Date.now() + 2 * MIN;
+      wokenAt = Date.now();
+      wakeUntil = wokenAt + 2 * MIN;
       tasks.forEach(function (t) { if (t.fn === loadTransit || t.fn === loadWeather) t.last = 0; });
       renderAll(true);
     }
@@ -1318,6 +1391,7 @@
     var cached = dataKey() ? store.get('cfg') : null;
     if (cached && cached.data) applyConfig(cached.data);
     makeStars();
+    $('clock').addEventListener('click', toggleMotion, false);
     renderAll(true);
     keepAwake();
     // Row heights change when the web font arrives, so fit the cards again.

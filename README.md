@@ -57,11 +57,19 @@ within about 5 minutes, and once a night as a safety net.
 The Action installs with `npm ci`: after changing `package.json`, run `npm install`
 and commit `package-lock.json` with it.
 
-## Theme
-"Game menu": sand paper, dark ink, square panels, the Jost font (`css/fonts`, SIL Open
-Font License). Texts in `js/app.js` and in the settings use emoji; `SHAPES` in
-`js/app.js` turns the known ones into one-colour icons. Emoji without a shape there are
-shown as they are. Cards drop rows from the end when a day has more than fits.
+## Background scene
+`js/scene.js` draws a cherry tree and a pagoda by a lake as SVG. It follows the weather,
+sunrise and sunset, the season (shore trees) and snow; the big tree is in blossom all
+year. A train passes while it is 0 to 5 minutes until you have to leave.
+
+- Preview a mix: add `&scene=dusk,snow,winter,train` to the `#...` part of the address.
+- Tap the clock to switch all movement off or on (remembered on that device).
+- Only transforms are animated, and the scene is redrawn only when the conditions change.
+
+Texts in `js/app.js` and in the settings use emoji; `SHAPES` in `js/app.js` turns the
+known ones into one-colour icons, others are shown as they are. Cards drop rows from the
+end when a day has more than fits. Fonts: Shippori Mincho and Zen Kaku Gothic New
+(`css/fonts`, SIL Open Font License).
 
 ## Safari 12 rules
 JS ES2017 at most (no `?.`, `??`, object spread, `catch {}` without a variable,
