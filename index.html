@@ -18,7 +18,7 @@
     var v = m ? m[1] : String(Date.now());
     window.BOOT_VERSION = m ? m[1] : null;
     document.write('<link rel="stylesheet" href="css/style.css?v=' + v + '">');
-    var files = ['js/app.js'];
+    var files = ['js/scene.js', 'js/app.js'];
     for (var i = 0; i < files.length; i++) {
       document.write('<script src="' + files[i] + '?v=' + v + '"><\/script>');
     }
@@ -28,6 +28,13 @@
 <body>
 <div id="shift">
   <div id="day">
+    <div id="scene">
+      <div id="sBack"></div>
+      <div id="sTrain"></div>
+      <div id="sMid"></div>
+      <div id="sFall"></div>
+      <div id="sShade"></div>
+    </div>
     <section id="top">
       <div id="clockBox" class="card">
         <div id="health"></div>
@@ -53,6 +60,7 @@
         <div class="body"></div>
       </div>
     </section>
+    <div id="sTwigs"></div>
   </div>
   <div id="night">
     <div id="milky"></div>
